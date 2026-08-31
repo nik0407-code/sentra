@@ -23,6 +23,25 @@ const getProfile = async (req, res) => {
   }
 };
 
+const getAllStaff = async (req, res) => {
+  try {
+    const staff = await User.find({ role: "staff" }).select(
+      "-password"
+    );
+
+    res.status(200).json({
+      message: "Staff fetched successfully",
+      staff,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to fetch staff",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getProfile,
+  getAllStaff,
 };

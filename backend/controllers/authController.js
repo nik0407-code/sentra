@@ -4,7 +4,7 @@ const User = require("../models/User");
 
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, role} = req.body;
 
     // Check required fields
     if (!name || !email || !password) {
@@ -30,7 +30,7 @@ const registerUser = async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      role: "student",
+       role: role || "student",
     });
 
     res.status(201).json({

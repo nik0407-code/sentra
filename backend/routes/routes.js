@@ -1,7 +1,7 @@
 const express = require("express");
 const { registerUser , loginUser} = require("../controllers/authController");
-const { getProfile } = require("../controllers/userController");
-const { createIncident , getMyIncidents } = require("../controllers/incidentController");
+const { getProfile , getAllStaff} = require("../controllers/userController");
+const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents} = require("../controllers/incidentController");
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
 
@@ -17,6 +17,12 @@ router.post("/auth/login", loginUser);
 
 router.post("/incidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
 router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff") , getMyIncidents);
+// Get all incidents - Admin only
+router.get("/incidents" , authMiddleware, roleMiddleware("admin"), getAllIncidents );
+// Assign incident to staff - Admin only
+router.patch("/incidents/:id/assign" , authMiddleware , roleMiddleware("admin") , assignIncident);
+// Get incidents assigned to logged-in staff
+router.get("/incidents/assigned", authMiddleware, roleMiddleware("staff"), getAssignedIncidents );
 
 // ==================== AWARENESS ROUTES ====================
 
@@ -27,10 +33,12 @@ router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff")
 
 // Protected user route
 router.get("/profile", authMiddleware, getProfile);
+// Get all staff members - Admin only
+router.get("/staff", authMiddleware, roleMiddleware("admin"), getAllStaff );
 
 // Student route
 router.get(
-  "/student-dashboard",
+"/student-dashboard",
   authMiddleware,
   roleMiddleware("student"),
   (req, res) => {
