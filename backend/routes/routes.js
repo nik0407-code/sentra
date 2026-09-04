@@ -1,9 +1,11 @@
 const express = require("express");
 const { registerUser , loginUser} = require("../controllers/authController");
 const { getProfile , getAllStaff} = require("../controllers/userController");
-const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents} = require("../controllers/incidentController");
+const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus} = require("../controllers/incidentController");
+const { createAwareness, getAllAwareness ,updateAwareness , deleteAwareness } = require("../controllers/awarenessController");
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
+const upload = require("../middleware/uploadMiddleware");
 
 
 const router = express.Router();
@@ -12,29 +14,6 @@ const router = express.Router();
 
 router.post("/auth/register", registerUser);
 router.post("/auth/login", loginUser);
-
-// ==================== INCIDENT ROUTES ====================
-
-router.post("/incidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
-router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff") , getMyIncidents);
-// Get all incidents - Admin only
-router.get("/incidents" , authMiddleware, roleMiddleware("admin"), getAllIncidents );
-// Assign incident to staff - Admin only
-router.patch("/incidents/:id/assign" , authMiddleware , roleMiddleware("admin") , assignIncident);
-// Get incidents assigned to logged-in staff
-router.get("/incidents/assigned", authMiddleware, roleMiddleware("staff"), getAssignedIncidents );
-
-// ==================== AWARENESS ROUTES ====================
-
-// We'll add these later
-// router.get("/awareness", getAwareness);
-
-
-
-// Protected user route
-router.get("/profile", authMiddleware, getProfile);
-// Get all staff members - Admin only
-router.get("/staff", authMiddleware, roleMiddleware("admin"), getAllStaff );
 
 // Student route
 router.get(
@@ -74,6 +53,40 @@ router.get(
     });
   }
 );
+
+// ==================== INCIDENT ROUTES ====================
+
+router.post("/incidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
+router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff") , getMyIncidents);
+// Get all incidents - Admin only
+router.get("/incidents" , authMiddleware, roleMiddleware("admin"), getAllIncidents );
+
+// Assign incident to staff - Admin only
+router.patch("/incidents/:id/assign" , authMiddleware , roleMiddleware("admin") , assignIncident);
+
+// Get incidents assigned to logged-in staff
+router.get("/incidents/assigned", authMiddleware, roleMiddleware("staff"), getAssignedIncidents );
+
+//incident status update - staff only
+router.patch("/incidents/:id/status", authMiddleware, roleMiddleware("staff"), updateIncidentStatus);
+
+
+
+// ==================== AWARENESS ROUTES ====================
+
+// Create awareness post
+router.post("/CreateAwareness",authMiddleware,roleMiddleware("admin"),upload.single("video"),createAwareness);
+
+// Get all awareness posts
+router.get("/AllAwareness",  authMiddleware,roleMiddleware("student", "staff", "admin"),getAllAwareness);
+
+// Update awareness post
+router.patch("/UpdateAwareness/:id",authMiddleware,roleMiddleware("admin"),upload.single("video"),updateAwareness);
+
+// Delete awareness post
+router.delete("/DeleteAwareness/:id", authMiddleware,roleMiddleware("admin"),deleteAwareness);
+
+
 
 
 module.exports = router;
