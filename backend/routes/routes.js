@@ -1,7 +1,7 @@
 const express = require("express");
 const { registerUser , loginUser} = require("../controllers/authController");
-const { getProfile , getAllStaff} = require("../controllers/userController");
-const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus} = require("../controllers/incidentController");
+const { getProfile , getAllStaff , updateProfile} = require("../controllers/userController");
+const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus ,getIncidentById} = require("../controllers/incidentController");
 const { createAwareness, getAllAwareness ,updateAwareness , deleteAwareness } = require("../controllers/awarenessController");
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
@@ -54,9 +54,18 @@ router.get(
   }
 );
 
+// Get all staff - Admin only
+router.get("/staff", authMiddleware, roleMiddleware("admin"),getAllStaff);
+
+// Get all user profiles - shows logged in user profile
+router.get("/profile",authMiddleware,roleMiddleware("admin"),getProfile);
+
+//update user profile - shows logged in user profile
+router.patch("/profile/:id", authMiddleware,updateProfile);
+
 // ==================== INCIDENT ROUTES ====================
 
-router.post("/incidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
+router.post("/CreateIncidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
 router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff") , getMyIncidents);
 // Get all incidents - Admin only
 router.get("/incidents" , authMiddleware, roleMiddleware("admin"), getAllIncidents );
@@ -68,7 +77,10 @@ router.patch("/incidents/:id/assign" , authMiddleware , roleMiddleware("admin") 
 router.get("/incidents/assigned", authMiddleware, roleMiddleware("staff"), getAssignedIncidents );
 
 //incident status update - staff only
-router.patch("/incidents/:id/status", authMiddleware, roleMiddleware("staff"), updateIncidentStatus);
+router.patch("/incidents/:id/status", authMiddleware, roleMiddleware("staff","admin"), updateIncidentStatus);
+
+// Get single incident details
+router.get("/Singleincidents/:id", authMiddleware, roleMiddleware("student", "staff", "admin"),getIncidentById );
 
 
 

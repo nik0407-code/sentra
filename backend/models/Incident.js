@@ -30,6 +30,11 @@ const incidentSchema = new mongoose.Schema(
             type: String,
             required: true
         },
+        
+        incidentDate: {
+            type: Date,
+            required: true
+        },
 
         reportedBy: {
             type: mongoose.Schema.Types.ObjectId,
@@ -47,7 +52,32 @@ const incidentSchema = new mongoose.Schema(
             type: String,
             enum: ["Pending", "In Progress", "Resolved", "Rejected"],
             default: "Pending"
-        }
+        },
+
+        history: [
+            {
+                action: {
+                    type: String,
+                    required: true
+                },
+
+                remark: {
+                    type: String,
+                    default: ""
+                },
+
+                updatedBy: {
+                    type: mongoose.Schema.Types.ObjectId,
+                    ref: "User",
+                    required: true
+                },
+
+                createdAt: {
+                    type: Date,
+                    default: Date.now
+                }
+            }
+        ]
     },
     {
         timestamps: true
