@@ -42,6 +42,11 @@ const incidentSchema = new mongoose.Schema(
             required: true
         },
 
+        isAnonymous: {
+            type: Boolean,
+            default: false
+        },
+
         assignedTo: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

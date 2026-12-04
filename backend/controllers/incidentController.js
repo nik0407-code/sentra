@@ -2,24 +2,79 @@ const mongoose = require("mongoose");
 const Incident = require("../models/Incident");
 const User = require("../models/User");
 
+/**
+ * Strip reporter identity from anonymous incidents for any viewer
+ * other than the original reporter.
+ */
+const sanitizeIncidentForViewer = (incidentDoc, viewer) => {
+    if (!incidentDoc) return incidentDoc;
+
+    const incident =
+        typeof incidentDoc.toObject === "function"
+            ? incidentDoc.toObject()
+            : { ...incidentDoc };
+
+    if (!incident.isAnonymous) {
+        return incident;
+    }
+
+    const viewerId = viewer?.userId ? String(viewer.userId) : "";
+    const reporterId = incident.reportedBy?._id
+        ? String(incident.reportedBy._id)
+        : incident.reportedBy
+            ? String(incident.reportedBy)
+            : "";
+
+    const isOriginalReporter = Boolean(viewerId && reporterId && viewerId === reporterId);
+
+    if (!isOriginalReporter) {
+        incident.reportedBy = null;
+
+        if (Array.isArray(incident.history)) {
+            incident.history = incident.history.map((entry) => {
+                const updatedById = entry?.updatedBy?._id
+                    ? String(entry.updatedBy._id)
+                    : entry?.updatedBy
+                        ? String(entry.updatedBy)
+                        : "";
+
+                if (reporterId && updatedById === reporterId) {
+                    return {
+                        ...entry,
+                        updatedBy: null,
+                    };
+                }
+                return entry;
+            });
+        }
+    }
+
+    return incident;
+};
+
 // ==================== CREATE INCIDENT ====================
 const createIncident = async (req, res) => {
     try {
-        const { title, description, category, location, incidentDate } = req.body;
+        const { title, description, category, location, incidentDate, isAnonymous } = req.body;
 
         // Validate required fields
-        if ( !title || !description || !category || !location || !incidentDate)
-        {
+        if (!title || !description || !category || !location || !incidentDate) {
             return res.status(400).json({
                 message: "All incident fields are required"
             });
         }
 
         // Validate empty spaces
-        if ( !title.trim() || !description.trim() || !category.trim() || !location.trim())
-        {
+        if (!title.trim() || !description.trim() || !category.trim() || !location.trim()) {
             return res.status(400).json({
                 message: "All incident fields are required"
+            });
+        }
+
+        // Validate isAnonymous type when provided
+        if (isAnonymous !== undefined && typeof isAnonymous !== "boolean") {
+            return res.status(400).json({
+                message: "isAnonymous must be a boolean value"
             });
         }
 
@@ -30,11 +85,12 @@ const createIncident = async (req, res) => {
             location: location.trim(),
             incidentDate,
             reportedBy: req.user.userId,
+            isAnonymous: Boolean(isAnonymous),
         });
 
         res.status(201).json({
             message: "Incident reported successfully",
-            incident
+            incident: sanitizeIncidentForViewer(incident, req.user)
         });
 
     } catch (error) {
@@ -56,9 +112,13 @@ const getMyIncidents = async (req, res) => {
             .populate("assignedTo", "name email role")
             .sort({ createdAt: -1 });
 
+        const sanitized = incidents.map((item) =>
+            sanitizeIncidentForViewer(item, req.user)
+        );
+
         res.status(200).json({
             message: "Incidents fetched successfully",
-            incidents
+            incidents: sanitized
         });
 
     } catch (error) {
@@ -80,9 +140,13 @@ const getAllIncidents = async (req, res) => {
             .populate("history.updatedBy", "name email role")
             .sort({ createdAt: -1 });
 
+        const sanitized = incidents.map((item) =>
+            sanitizeIncidentForViewer(item, req.user)
+        );
+
         res.status(200).json({
             message: "All incidents fetched successfully",
-            incidents
+            incidents: sanitized
         });
 
     } catch (error) {
@@ -154,19 +218,13 @@ const assignIncident = async (req, res) => {
 
         await incident.save();
 
-        await incident.populate(
-            "assignedTo",
-            "name email role"
-        );
-
-        await incident.populate(
-            "history.updatedBy",
-            "name email role"
-        );
+        await incident.populate("reportedBy", "name email role");
+        await incident.populate("assignedTo", "name email role");
+        await incident.populate("history.updatedBy", "name email role");
 
         res.status(200).json({
             message: "Incident assigned successfully",
-            incident
+            incident: sanitizeIncidentForViewer(incident, req.user)
         });
 
     } catch (error) {
@@ -190,16 +248,17 @@ const getAssignedIncidents = async (req, res) => {
             .populate("history.updatedBy", "name email role")
             .sort({ createdAt: -1 });
 
+        const sanitized = incidents.map((item) =>
+            sanitizeIncidentForViewer(item, req.user)
+        );
+
         res.status(200).json({
             message: "Assigned incidents fetched successfully",
-            incidents
+            incidents: sanitized
         });
 
     } catch (error) {
-        console.error(
-            "Get Assigned Incidents Error:",
-            error.message
-        );
+        console.error("Get Assigned Incidents Error:", error.message);
 
         res.status(500).json({
             message: "Failed to fetch assigned incidents",
@@ -271,26 +330,17 @@ const updateIncidentStatus = async (req, res) => {
 
         await incident.save();
 
-        await incident.populate(
-            "history.updatedBy",
-            "name email role"
-        );
-
-        await incident.populate(
-            "assignedTo",
-            "name email role"
-        );
+        await incident.populate("reportedBy", "name email role");
+        await incident.populate("history.updatedBy", "name email role");
+        await incident.populate("assignedTo", "name email role");
 
         res.status(200).json({
             message: "Incident status updated successfully",
-            incident
+            incident: sanitizeIncidentForViewer(incident, req.user)
         });
 
     } catch (error) {
-        console.error(
-            "Update Incident Status Error:",
-            error.message
-        );
+        console.error("Update Incident Status Error:", error.message);
 
         res.status(500).json({
             message: "Failed to update incident status",
@@ -349,14 +399,11 @@ const getIncidentById = async (req, res) => {
 
         res.status(200).json({
             message: "Incident details fetched successfully",
-            incident
+            incident: sanitizeIncidentForViewer(incident, req.user)
         });
 
     } catch (error) {
-        console.error(
-            "Get Incident By ID Error:",
-            error.message
-        );
+        console.error("Get Incident By ID Error:", error.message);
 
         res.status(500).json({
             message: "Failed to fetch incident details",
@@ -372,5 +419,6 @@ module.exports = {
     assignIncident,
     getAssignedIncidents,
     updateIncidentStatus,
-    getIncidentById
+    getIncidentById,
+    sanitizeIncidentForViewer
 };
