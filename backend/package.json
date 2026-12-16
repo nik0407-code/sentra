@@ -1,4 +1,9 @@
 {
+  "name": "sentra-backend",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "nodemon Server.js"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",
