@@ -106,3 +106,83 @@ export function truncateText(text, maxLength = 120) {
   if (!text || text.length <= maxLength) return text || '';
   return `${text.slice(0, maxLength).trim()}...`;
 }
+
+export const AWARENESS_MEDIA_LIMITS = {
+  IMAGE_EXTENSIONS: ['jpg', 'jpeg', 'png', 'webp'],
+  IMAGE_MIMES: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+  VIDEO_EXTENSIONS: ['mp4', 'mov', 'avi'],
+  VIDEO_MIMES: ['video/mp4', 'video/quicktime', 'video/x-msvideo'],
+  MAX_IMAGE_BYTES: 10 * 1024 * 1024, // 10 MB
+  MAX_VIDEO_BYTES: 100 * 1024 * 1024, // 100 MB
+  ACCEPT_ATTR:
+    '.jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo',
+};
+
+/**
+ * Format byte count into a human-readable KB / MB string.
+ */
+export function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/**
+ * Validate an image or video file for Awareness posts.
+ */
+export function validateAwarenessMediaFile(file) {
+  if (!file) {
+    return { valid: false, error: 'Please select an image or video file.' };
+  }
+
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  const mime = file.type?.toLowerCase() || '';
+
+  const isImage =
+    AWARENESS_MEDIA_LIMITS.IMAGE_EXTENSIONS.includes(ext) &&
+    (!mime || AWARENESS_MEDIA_LIMITS.IMAGE_MIMES.includes(mime));
+
+  const isVideo =
+    AWARENESS_MEDIA_LIMITS.VIDEO_EXTENSIONS.includes(ext) &&
+    (!mime || AWARENESS_MEDIA_LIMITS.VIDEO_MIMES.includes(mime));
+
+  if (!isImage && !isVideo) {
+    return {
+      valid: false,
+      error:
+        'Unsupported file format. Allowed images: JPG, JPEG, PNG, WEBP. Allowed videos: MP4, MOV, AVI.',
+    };
+  }
+
+  if (isImage && file.size > AWARENESS_MEDIA_LIMITS.MAX_IMAGE_BYTES) {
+    return {
+      valid: false,
+      error: 'Image file size must not exceed 10 MB.',
+    };
+  }
+
+  if (isVideo && file.size > AWARENESS_MEDIA_LIMITS.MAX_VIDEO_BYTES) {
+    return {
+      valid: false,
+      error: 'Video file size must not exceed 100 MB.',
+    };
+  }
+
+  return {
+    valid: true,
+    mediaType: isImage ? 'image' : 'video',
+  };
+}
+
+/**
+ * Resolve media URL and type cleanly for both legacy and new awareness records.
+ */
+export function getAwarenessMediaInfo(post) {
+  const url = post?.mediaUrl || post?.videoUrl || '';
+  if (post?.mediaType === 'image' || post?.mediaType === 'video') {
+    return { url, mediaType: post.mediaType };
+  }
+  const isImageUrl = /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url);
+  return { url, mediaType: isImageUrl ? 'image' : 'video' };
+}

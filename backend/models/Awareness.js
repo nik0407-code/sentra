@@ -25,10 +25,20 @@ const awarenessSchema = new mongoose.Schema(
       ],
     },
 
-    // Cloudinary video URL
+    // Cloudinary media URL (retained as videoUrl for backward compatibility)
     videoUrl: {
       type: String,
       required: true,
+    },
+
+    mediaUrl: {
+      type: String,
+    },
+
+    mediaType: {
+      type: String,
+      enum: ["image", "video"],
+      default: "video",
     },
 
     createdBy: {

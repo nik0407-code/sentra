@@ -5,7 +5,7 @@ const { createIncident , getMyIncidents , getAllIncidents , assignIncident , get
 const { createAwareness, getAllAwareness ,updateAwareness , deleteAwareness } = require("../controllers/awarenessController");
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
-const upload = require("../middleware/uploadMiddleware");
+const { handleAwarenessMediaUpload } = require("../middleware/uploadMiddleware");
 
 
 const router = express.Router();
@@ -89,14 +89,14 @@ router.get("/Singleincidents/:id", authMiddleware, roleMiddleware("student", "st
 
 // ==================== AWARENESS ROUTES ====================
 
-// Create awareness post
-router.post("/CreateAwareness",authMiddleware,roleMiddleware("admin"),upload.single("video"),createAwareness);
+// Create awareness post (image or video)
+router.post("/CreateAwareness", authMiddleware, roleMiddleware("admin"), handleAwarenessMediaUpload, createAwareness);
 
 // Get all awareness posts
 router.get("/AllAwareness",  authMiddleware,roleMiddleware("student", "staff", "admin"),getAllAwareness);
 
-// Update awareness post
-router.patch("/UpdateAwareness/:id",authMiddleware,roleMiddleware("admin"),upload.single("video"),updateAwareness);
+// Update awareness post (image or video)
+router.patch("/UpdateAwareness/:id", authMiddleware, roleMiddleware("admin"), handleAwarenessMediaUpload, updateAwareness);
 
 // Delete awareness post
 router.delete("/DeleteAwareness/:id", authMiddleware,roleMiddleware("admin"),deleteAwareness);

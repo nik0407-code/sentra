@@ -1,12 +1,20 @@
+const mongoose = require("mongoose");
 const Awareness = require("../models/Awareness");
-
 const cloudinary = require("../config/cloudinary");
+const {
+  MAX_IMAGE_SIZE_BYTES,
+  isAllowedImage,
+} = require("../middleware/uploadMiddleware");
 
+const ALLOWED_CATEGORIES = Awareness.schema.path("category").enumValues;
 
-// Helper function to extract Cloudinary public ID from video URL
-const getPublicIdFromUrl = (videoUrl) => {
-  const urlParts = videoUrl.split("/upload/")[1];
+// Helper function to extract Cloudinary public ID from media URL
+const getPublicIdFromUrl = (mediaUrl) => {
+  if (!mediaUrl || typeof mediaUrl !== "string") {
+    return null;
+  }
 
+  const urlParts = mediaUrl.split("/upload/")[1];
   if (!urlParts) {
     return null;
   }
@@ -19,40 +27,80 @@ const getPublicIdFromUrl = (videoUrl) => {
   }
 
   // Remove file extension
-  parts[parts.length - 1] = parts[parts.length - 1].replace(
-    /\.[^/.]+$/,
-    ""
-  );
+  parts[parts.length - 1] = parts[parts.length - 1].replace(/\.[^/.]+$/, "");
 
   return parts.join("/");
 };
 
+const resolveMediaTypeFromRecord = (awareness) => {
+  if (awareness?.mediaType === "image" || awareness?.mediaType === "video") {
+    return awareness.mediaType;
+  }
+  const url = awareness?.mediaUrl || awareness?.videoUrl || "";
+  if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(url)) {
+    return "image";
+  }
+  return "video";
+};
 
-// Create awareness post with video - Admin only
+const cleanupUploadedAsset = async (file) => {
+  if (!file?.path) return;
+  const publicId = getPublicIdFromUrl(file.path);
+  if (!publicId) return;
+  const resourceType = isAllowedImage(file) ? "image" : "video";
+  await cloudinary.uploader
+    .destroy(publicId, { resource_type: resourceType })
+    .catch(() => {});
+};
+
+// Create awareness post with image or video - Admin only
 const createAwareness = async (req, res) => {
   try {
     const { title, description, category } = req.body;
 
-    // Validate required fields
-    if (!title || !description || !category) {
+    if (
+      typeof title !== "string" ||
+      typeof description !== "string" ||
+      typeof category !== "string" ||
+      !title.trim() ||
+      !description.trim() ||
+      !category.trim()
+    ) {
+      await cleanupUploadedAsset(req.file);
       return res.status(400).json({
         message: "Title, description and category are required",
       });
     }
 
-    // Check if video is uploaded
-    if (!req.file) {
+    if (!ALLOWED_CATEGORIES.includes(category.trim())) {
+      await cleanupUploadedAsset(req.file);
       return res.status(400).json({
-        message: "Video is required",
+        message: "Invalid awareness category",
       });
     }
 
-    // Create awareness post
+    if (!req.file) {
+      return res.status(400).json({
+        message: "An image or video file is required",
+      });
+    }
+
+    const mediaType = isAllowedImage(req.file) ? "image" : "video";
+
+    if (mediaType === "image" && req.file.size > MAX_IMAGE_SIZE_BYTES) {
+      await cleanupUploadedAsset(req.file);
+      return res.status(400).json({
+        message: "Image file size must not exceed 10 MB",
+      });
+    }
+
     const awareness = await Awareness.create({
-      title,
-      description,
-      category,
+      title: title.trim(),
+      description: description.trim(),
+      category: category.trim(),
       videoUrl: req.file.path,
+      mediaUrl: req.file.path,
+      mediaType,
       createdBy: req.user.userId,
     });
 
@@ -60,8 +108,8 @@ const createAwareness = async (req, res) => {
       message: "Awareness post created successfully",
       awareness,
     });
-
   } catch (error) {
+    await cleanupUploadedAsset(req.file);
     console.error("Create Awareness Error:", error.message);
 
     res.status(500).json({
@@ -70,7 +118,6 @@ const createAwareness = async (req, res) => {
     });
   }
 };
-
 
 // Get all awareness posts
 const getAllAwareness = async (req, res) => {
@@ -83,7 +130,6 @@ const getAllAwareness = async (req, res) => {
       message: "Awareness posts fetched successfully",
       awarenessPosts,
     });
-
   } catch (error) {
     console.error("Get Awareness Error:", error.message);
 
@@ -94,79 +140,89 @@ const getAllAwareness = async (req, res) => {
   }
 };
 
-
 // Update awareness post - Admin only
 const updateAwareness = async (req, res) => {
   try {
     const { id } = req.params;
     const { title, description, category } = req.body;
 
-    // Find awareness post
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      await cleanupUploadedAsset(req.file);
+      return res.status(400).json({
+        message: "Invalid awareness post ID",
+      });
+    }
+
     const awareness = await Awareness.findById(id);
 
     if (!awareness) {
+      await cleanupUploadedAsset(req.file);
       return res.status(404).json({
         message: "Awareness post not found",
       });
     }
 
-    // Update title if provided
-    if (title) {
-      awareness.title = title;
+    if (typeof title === "string" && title.trim()) {
+      awareness.title = title.trim();
     }
 
-    // Update description if provided
-    if (description) {
-      awareness.description = description;
+    if (typeof description === "string" && description.trim()) {
+      awareness.description = description.trim();
     }
 
-    // Update category if provided
-    if (category) {
-      awareness.category = category;
+    if (typeof category === "string" && category.trim()) {
+      if (!ALLOWED_CATEGORIES.includes(category.trim())) {
+        await cleanupUploadedAsset(req.file);
+        return res.status(400).json({
+          message: "Invalid awareness category",
+        });
+      }
+      awareness.category = category.trim();
     }
 
-    // Update video if a new video is uploaded
     if (req.file) {
+      const newMediaType = isAllowedImage(req.file) ? "image" : "video";
 
-      // Get public ID of old video
-      const publicId = getPublicIdFromUrl(
-        awareness.videoUrl
-      );
+      if (newMediaType === "image" && req.file.size > MAX_IMAGE_SIZE_BYTES) {
+        await cleanupUploadedAsset(req.file);
+        return res.status(400).json({
+          message: "Image file size must not exceed 10 MB",
+        });
+      }
 
-      // Delete old video from Cloudinary
+      const oldUrl = awareness.mediaUrl || awareness.videoUrl;
+      const publicId = getPublicIdFromUrl(oldUrl);
+      const oldResourceType = resolveMediaTypeFromRecord(awareness);
+
       if (publicId) {
-        const cloudinaryResult =
-          await cloudinary.uploader.destroy(publicId, {
-            resource_type: "video",
-          });
+        const cloudinaryResult = await cloudinary.uploader.destroy(publicId, {
+          resource_type: oldResourceType,
+        });
 
-        console.log(
-          "Old video delete result:",
-          cloudinaryResult
-        );
-
-        // Stop if old video was not deleted
-        if (cloudinaryResult.result !== "ok") {
+        if (
+          cloudinaryResult.result !== "ok" &&
+          cloudinaryResult.result !== "not found"
+        ) {
+          await cleanupUploadedAsset(req.file);
           return res.status(500).json({
-            message:
-              "Failed to delete old video from Cloudinary",
+            message: "Failed to delete old media from Cloudinary",
           });
         }
       }
 
-      // Save new video URL
       awareness.videoUrl = req.file.path;
+      awareness.mediaUrl = req.file.path;
+      awareness.mediaType = newMediaType;
     }
 
-    // Save changes
     await awareness.save();
 
     res.status(200).json({
       message: "Awareness post updated successfully",
       awareness,
     });
-
   } catch (error) {
+    await cleanupUploadedAsset(req.file);
     console.error("Update Awareness Error:", error.message);
 
     res.status(500).json({
@@ -176,13 +232,17 @@ const updateAwareness = async (req, res) => {
   }
 };
 
-
 // Delete awareness post - Admin only
 const deleteAwareness = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Find awareness post
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid awareness post ID",
+      });
+    }
+
     const awareness = await Awareness.findById(id);
 
     if (!awareness) {
@@ -191,38 +251,31 @@ const deleteAwareness = async (req, res) => {
       });
     }
 
-    // Get Cloudinary public ID from stored video URL
-    const publicId = getPublicIdFromUrl(
-      awareness.videoUrl
-    );
+    const mediaUrl = awareness.mediaUrl || awareness.videoUrl;
+    const publicId = getPublicIdFromUrl(mediaUrl);
+    const resourceType = resolveMediaTypeFromRecord(awareness);
 
-    // Delete video from Cloudinary first
     if (publicId) {
-      const cloudinaryResult =
-        await cloudinary.uploader.destroy(publicId, {
-          resource_type: "video",
-        });
+      const cloudinaryResult = await cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType,
+      });
 
-      console.log(
-        "Cloudinary delete result:",
-        cloudinaryResult
-      );
-
-      if (cloudinaryResult.result !== "ok") {
+      if (
+        cloudinaryResult.result !== "ok" &&
+        cloudinaryResult.result !== "not found"
+      ) {
         return res.status(500).json({
-          message: "Failed to delete video from Cloudinary",
+          message: "Failed to delete media from Cloudinary",
           cloudinaryResult,
         });
       }
     }
 
-    // Delete awareness post from MongoDB
     await Awareness.findByIdAndDelete(id);
 
     res.status(200).json({
-      message: "Awareness post and video deleted successfully",
+      message: "Awareness post deleted successfully",
     });
-
   } catch (error) {
     console.error("Delete Awareness Error:", error.message);
 
@@ -233,10 +286,11 @@ const deleteAwareness = async (req, res) => {
   }
 };
 
-
 module.exports = {
   createAwareness,
   getAllAwareness,
   updateAwareness,
   deleteAwareness,
+  getPublicIdFromUrl,
+  resolveMediaTypeFromRecord,
 };

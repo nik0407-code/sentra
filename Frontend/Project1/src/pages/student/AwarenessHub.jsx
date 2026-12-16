@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, BookOpen, Calendar, RefreshCw, Video } from 'lucide-react';
+import { AlertCircle, BookOpen, Calendar, RefreshCw } from 'lucide-react';
 import useFetchData from '../../hooks/useFetchData';
 import awarenessService from '../../services/awarenessService';
 import { AWARENESS_CATEGORIES } from '../../utils/constants';
-import { formatDate } from '../../utils/helpers';
+import { formatDate, getAwarenessMediaInfo } from '../../utils/helpers';
 import PageHeader from '../../components/PageHeader';
 import SearchBar from '../../components/SearchBar';
 import FilterDropdown from '../../components/FilterDropdown';
 import EmptyState from '../../components/EmptyState';
+import AwarenessMedia from '../../components/AwarenessMedia';
 import { SkeletonCard } from '../../components/Loading';
 
 export default function AwarenessHub() {
@@ -41,7 +42,7 @@ export default function AwarenessHub() {
     <div className="space-y-6">
       <PageHeader
         title="Campus Safety Awareness Hub"
-        subtitle="Watch official safety briefings and prevention guides published by campus administrators."
+        subtitle="Explore official safety briefings, infographics, and prevention guides published by campus administrators."
       />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
@@ -83,61 +84,53 @@ export default function AwarenessHub() {
           title={posts.length === 0 ? 'No awareness resources published yet' : 'No matching resources'}
           description={
             posts.length === 0
-              ? 'Campus administrators have not posted safety awareness videos yet.'
+              ? 'Campus administrators have not posted safety awareness resources yet.'
               : 'Try a different search keyword or clear the category filter.'
           }
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
-          {filteredPosts.map((post) => (
-            <article
-              key={post._id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md"
-            >
-              <div className="bg-[#14243A]">
-                {post.videoUrl ? (
-                  <video
-                    controls
-                    preload="metadata"
-                    src={post.videoUrl}
-                    className="aspect-video w-full object-cover"
-                  >
-                    Your browser does not support embedded videos.
-                  </video>
-                ) : (
-                  <div className="flex aspect-video items-center justify-center text-slate-400">
-                    <Video className="h-8 w-8" />
-                  </div>
-                )}
-              </div>
+          {filteredPosts.map((post) => {
+            const media = getAwarenessMediaInfo(post);
+            return (
+              <article
+                key={post._id}
+                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-shadow hover:shadow-md"
+              >
+                <AwarenessMedia
+                  url={media.url}
+                  mediaType={media.mediaType}
+                  title={post.title}
+                />
 
-              <div className="flex flex-1 flex-col justify-between p-5">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#EFF6FF] px-3 py-0.5 text-xs font-semibold text-[#2563EB]">
-                      {post.category}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {formatDate(post.createdAt)}
-                    </span>
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full bg-[#EFF6FF] px-3 py-0.5 text-xs font-semibold text-[#2563EB]">
+                        {post.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {formatDate(post.createdAt)}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-3 text-lg font-bold text-[#14243A]">{post.title}</h2>
+                    <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+                      {post.description}
+                    </p>
                   </div>
 
-                  <h2 className="mt-3 text-lg font-bold text-[#14243A]">{post.title}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-                    {post.description}
-                  </p>
+                  {post.createdBy?.name && (
+                    <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-[#64748B]">
+                      Published by{' '}
+                      <span className="font-semibold text-[#14243A]">{post.createdBy.name}</span>
+                    </p>
+                  )}
                 </div>
-
-                {post.createdBy?.name && (
-                  <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-[#64748B]">
-                    Published by{' '}
-                    <span className="font-semibold text-[#14243A]">{post.createdBy.name}</span>
-                  </p>
-                )}
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
