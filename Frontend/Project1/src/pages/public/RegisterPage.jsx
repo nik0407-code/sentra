@@ -4,15 +4,7 @@ import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import useToast from '../../hooks/useToast';
 import FormInput from '../../components/FormInput';
-import FormSelect from '../../components/FormSelect';
-import { ROLES } from '../../utils/constants';
 import { getErrorMessage } from '../../utils/helpers';
-
-const ROLE_OPTIONS = [
-  { value: ROLES.STUDENT, label: 'Student' },
-  { value: ROLES.STAFF, label: 'Staff' },
-  { value: ROLES.ADMIN, label: 'Admin' },
-];
 
 export default function RegisterPage() {
   const { register, loading } = useAuth();
@@ -24,7 +16,6 @@ export default function RegisterPage() {
     email: '',
     password: '',
     confirmPassword: '',
-    role: ROLES.STUDENT,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -67,7 +58,6 @@ export default function RegisterPage() {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
-        role: form.role,
       });
 
       toast.success(data?.message || 'Registration successful! Please sign in.');
@@ -82,7 +72,7 @@ export default function RegisterPage() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#14243A]">Create Account</h1>
+        <h1 className="text-2xl font-bold text-[#14243A]">Create Student Account</h1>
         <p className="mt-1 text-sm text-[#64748B]">
           Register for Sentra to report and track campus safety incidents.
         </p>
@@ -120,16 +110,6 @@ export default function RegisterPage() {
           onChange={handleChange('email')}
           error={errors.email}
           placeholder="alex@university.edu"
-        />
-
-        <FormSelect
-          id="register-role"
-          label="Account Role"
-          required
-          value={form.role}
-          onChange={handleChange('role')}
-          options={ROLE_OPTIONS}
-          placeholder=""
         />
 
         <FormInput

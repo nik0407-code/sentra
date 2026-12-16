@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { SERVER_BOOT_ID } = require("../config/serverSession");
 
 const authMiddleware = (req, res, next) => {
   try {
@@ -16,6 +17,14 @@ const authMiddleware = (req, res, next) => {
 
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    // Reject tokens issued before the current backend server startup
+    if (!decoded.serverBootId || decoded.serverBootId !== SERVER_BOOT_ID) {
+      return res.status(401).json({
+        message: "Session expired due to server restart. Please sign in again.",
+        code: "SESSION_INVALIDATED",
+      });
+    }
 
     // Store user information in request
     req.user = decoded;

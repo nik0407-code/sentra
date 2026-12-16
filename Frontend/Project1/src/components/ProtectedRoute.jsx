@@ -1,13 +1,21 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import Loading from './Loading';
 import { getDashboardPathByRole } from '../utils/helpers';
 
 export default function ProtectedRoute({ allowedRoles = [], children }) {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, sessionChecking, isAuthenticated, verifyCurrentSession } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  // Re-verify session on protected route navigation so backend restarts log out immediately
+  useEffect(() => {
+    if (isAuthenticated && !sessionChecking) {
+      verifyCurrentSession();
+    }
+  }, [location.pathname, isAuthenticated, sessionChecking, verifyCurrentSession]);
+
+  if (loading || sessionChecking) {
     return <Loading fullScreen message="Verifying your session..." />;
   }
 

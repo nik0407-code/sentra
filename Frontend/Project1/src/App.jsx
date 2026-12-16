@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import useAuth from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
+import Loading from './components/Loading';
 import ToastContainer from './components/Toast';
 import { ROLES } from './utils/constants';
 import { getDashboardPathByRole } from './utils/helpers';
@@ -44,7 +45,11 @@ import ManageStaff from './pages/admin/ManageStaff';
 import AdminProfile from './pages/admin/AdminProfile';
 
 function AuthRedirect({ children }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, sessionChecking } = useAuth();
+
+  if (sessionChecking) {
+    return <Loading fullScreen message="Verifying your session..." />;
+  }
 
   if (isAuthenticated) {
     return <Navigate to={getDashboardPathByRole(user?.role)} replace />;

@@ -11,6 +11,11 @@ const authService = {
     return data;
   },
 
+  verifySession: async () => {
+    const { data } = await api.get('/auth/session');
+    return data;
+  },
+
   getStudentDashboard: async () => {
     const { data } = await api.get('/student-dashboard');
     return data;

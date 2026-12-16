@@ -1,6 +1,6 @@
 const express = require("express");
-const { registerUser , loginUser} = require("../controllers/authController");
-const { getProfile , getAllStaff , updateProfile} = require("../controllers/userController");
+const { registerUser , loginUser, verifySession} = require("../controllers/authController");
+const { getProfile , getAllStaff , updateProfile, createStaff, deleteStaff} = require("../controllers/userController");
 const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus ,getIncidentById} = require("../controllers/incidentController");
 const { createAwareness, getAllAwareness ,updateAwareness , deleteAwareness } = require("../controllers/awarenessController");
 const authMiddleware = require("../middleware/authMiddleware");
@@ -14,6 +14,7 @@ const router = express.Router();
 
 router.post("/auth/register", registerUser);
 router.post("/auth/login", loginUser);
+router.get("/auth/session", authMiddleware, verifySession);
 
 // Student route
 router.get(
@@ -54,11 +55,13 @@ router.get(
   }
 );
 
-// Get all staff - Admin only
+// Staff management - Admin only
 router.get("/staff", authMiddleware, roleMiddleware("admin"),getAllStaff);
+router.post("/staff", authMiddleware, roleMiddleware("admin"), createStaff);
+router.delete("/staff/:id", authMiddleware, roleMiddleware("admin"), deleteStaff);
 
-// Get all user profiles - shows logged in user profile
-router.get("/profile",authMiddleware,roleMiddleware("admin"),getProfile);
+// Get logged-in user profile (Student, Staff, Admin)
+router.get("/profile", authMiddleware, roleMiddleware("student", "staff", "admin"), getProfile);
 
 //update user profile - shows logged in user profile
 router.patch("/profile/:id", authMiddleware,updateProfile);

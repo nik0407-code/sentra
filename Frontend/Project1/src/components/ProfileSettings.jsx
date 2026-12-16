@@ -1,21 +1,30 @@
-import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Info, KeyRound, Loader2, Mail, Shield, UserCheck } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import {
+  AlertCircle,
+  Calendar,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Mail,
+  RefreshCw,
+  Shield,
+  UserCheck,
+} from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useFetchData from '../hooks/useFetchData';
 import useToast from '../hooks/useToast';
 import userService from '../services/userService';
-import { getErrorMessage, getUserId } from '../utils/helpers';
-import { ROLES } from '../utils/constants';
+import { formatDate, getErrorMessage, getUserId } from '../utils/helpers';
 import FormInput from './FormInput';
+import { SkeletonCard } from './Loading';
 
 export default function ProfileSettings() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
 
-  const [fetchedProfile, setFetchedProfile] = useState(null);
-  const [fetchNote, setFetchNote] = useState('');
-
-  // Separate Email Form State
-  const [email, setEmail] = useState(() => user?.email || '');
+  // Separate Email Form State (emailOverride stays null until user edits)
+  const [emailOverride, setEmailOverride] = useState(null);
   const [emailError, setEmailError] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
 
@@ -27,36 +36,25 @@ export default function ProfileSettings() {
   const [passwordErrors, setPasswordErrors] = useState({});
   const [savingPassword, setSavingPassword] = useState(false);
 
-  useEffect(() => {
-    if (user?.role !== ROLES.ADMIN) return undefined;
-    let mounted = true;
+  const fetcher = useCallback(async () => {
+    const res = await userService.getProfile();
+    return res?.user || null;
+  }, []);
 
-    userService
-      .getProfile()
-      .then((res) => {
-        if (mounted && res?.user) {
-          setFetchedProfile(res.user);
-          setEmail(res.user.email || '');
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setFetchNote('Displaying authenticated session profile details.');
-        }
-      });
+  const {
+    data: profileData,
+    setData: setProfileData,
+    loading,
+    error,
+    reload,
+  } = useFetchData(fetcher, {
+    initialData: null,
+    errorMessage: 'Failed to load profile from server.',
+  });
 
-    return () => {
-      mounted = false;
-    };
-  }, [user?.role]);
-
-  const profileData = fetchedProfile || user;
-  const profileNote =
-    user?.role !== ROLES.ADMIN
-      ? 'Showing your authenticated session profile. (Note: backend GET /profile is currently restricted to Admin.)'
-      : fetchNote;
-
-  const userId = getUserId(profileData || user);
+  const activeUser = profileData || user;
+  const email = emailOverride ?? profileData?.email ?? user?.email ?? '';
+  const userId = getUserId(activeUser);
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
@@ -70,7 +68,7 @@ export default function ProfileSettings() {
       setEmailError('Please enter a valid email address.');
       return;
     }
-    if (trimmed === (profileData?.email || '').toLowerCase()) {
+    if (trimmed === (activeUser?.email || '').toLowerCase()) {
       setEmailError('Enter a different email address to update.');
       return;
     }
@@ -81,11 +79,12 @@ export default function ProfileSettings() {
       const data = await userService.updateProfile(userId, { email: trimmed });
       if (data?.user) {
         updateUser(data.user);
-        setFetchedProfile(data.user);
+        setProfileData((prev) => ({ ...(prev || {}), ...data.user }));
+        setEmailOverride(null);
       }
       toast.success(data?.message || 'Email updated successfully.');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update email.'));
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update email.'));
     } finally {
       setSavingEmail(false);
     }
@@ -120,42 +119,72 @@ export default function ProfileSettings() {
       setNewPassword('');
       setConfirmPassword('');
       toast.success(data?.message || 'Password updated successfully.');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update password.'));
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update password.'));
     } finally {
       setSavingPassword(false);
     }
   };
 
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <SkeletonCard />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-white p-6 text-center shadow-xs">
+        <AlertCircle className="mx-auto h-8 w-8 text-[#DC2626]" />
+        <p className="mt-2 text-sm font-semibold text-[#14243A]">{error}</p>
+        <button
+          type="button"
+          onClick={reload}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#14243A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E3555]"
+        >
+          <RefreshCw className="h-4 w-4" />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* User Summary Card from GET /profile */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#14243A] text-lg font-bold text-white">
-              {(profileData?.name || 'U').charAt(0).toUpperCase()}
+              {(activeUser?.name || 'U').charAt(0).toUpperCase()}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#14243A]">{profileData?.name || 'User'}</h2>
-              <p className="text-sm text-[#64748B]">{profileData?.email}</p>
+              <h2 className="text-lg font-bold text-[#14243A]">{activeUser?.name || 'User'}</h2>
+              <p className="text-sm text-[#64748B]">{activeUser?.email}</p>
+              {activeUser?.createdAt && (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs text-[#64748B]">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Member since {formatDate(activeUser.createdAt)}</span>
+                </p>
+              )}
             </div>
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#2563EB]">
             <Shield className="h-3.5 w-3.5" />
-            {profileData?.role || 'user'}
+            {activeUser?.role || 'user'}
           </span>
         </div>
-
-        {profileNote && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-blue-100 bg-[#EFF6FF] px-4 py-3 text-xs text-[#1E3555]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-            <span>{profileNote}</span>
-          </div>
-        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Update Email Form */}
         <form
           onSubmit={handleEmailSubmit}
           className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
@@ -176,7 +205,7 @@ export default function ProfileSettings() {
               id="profile-name-readonly"
               label="Full Name"
               type="text"
-              value={profileData?.name || ''}
+              value={activeUser?.name || ''}
               disabled
               className="bg-slate-50 text-[#64748B]"
             />
@@ -187,7 +216,10 @@ export default function ProfileSettings() {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmailOverride(e.target.value);
+                if (emailError) setEmailError('');
+              }}
               error={emailError}
               placeholder="you@university.edu"
             />
@@ -209,6 +241,7 @@ export default function ProfileSettings() {
           </div>
         </form>
 
+        {/* Update Password Form */}
         <form
           onSubmit={handlePasswordSubmit}
           className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
