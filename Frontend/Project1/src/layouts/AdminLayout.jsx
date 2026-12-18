@@ -3,8 +3,10 @@ import { Outlet } from 'react-router-dom';
 import {
   FileSpreadsheet,
   FolderCog,
+  GraduationCap,
   LayoutDashboard,
   Megaphone,
+  ShieldCheck,
   User,
   UserCheck,
   Users,
@@ -15,6 +17,8 @@ import Footer from '../components/Footer';
 
 const ADMIN_LINKS = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Student Incidents', to: '/admin/student-incidents', icon: GraduationCap },
+  { label: 'Staff Incidents', to: '/admin/staff-incidents', icon: ShieldCheck },
   { label: 'All Incidents', to: '/admin/incidents', icon: FileSpreadsheet },
   { label: 'Manage Incidents', to: '/admin/manage-incidents', icon: FolderCog },
   { label: 'Assign Incidents', to: '/admin/assign', icon: UserCheck },

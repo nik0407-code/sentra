@@ -93,8 +93,12 @@ function AppRoutes() {
         <Route path="/staff" element={<StaffLayout />}>
           <Route index element={<Navigate to="/staff/dashboard" replace />} />
           <Route path="dashboard" element={<StaffDashboard />} />
+          <Route path="report" element={<ReportIncident />} />
+          <Route path="my-incidents" element={<MyIncidents />} />
+          <Route path="my-incidents/:id" element={<IncidentDetails />} />
           <Route path="incidents" element={<AssignedIncidents />} />
           <Route path="incidents/:id" element={<StaffIncidentDetails />} />
+          <Route path="awareness" element={<AwarenessHub />} />
           <Route path="profile" element={<StaffProfile />} />
         </Route>
       </Route>
@@ -104,7 +108,9 @@ function AppRoutes() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
-          <Route path="incidents" element={<AllIncidents />} />
+          <Route path="student-incidents" element={<AllIncidents reporterType="student" />} />
+          <Route path="staff-incidents" element={<AllIncidents reporterType="staff" />} />
+          <Route path="incidents" element={<AllIncidents reporterType="all" />} />
           <Route path="manage-incidents" element={<ManageIncidents />} />
           <Route path="assign" element={<AssignIncident />} />
           <Route path="assign-incident" element={<Navigate to="/admin/assign" replace />} />

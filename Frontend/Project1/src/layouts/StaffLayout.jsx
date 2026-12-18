@@ -1,13 +1,23 @@
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { ClipboardList, LayoutDashboard, User } from 'lucide-react';
+import {
+  BookOpen,
+  ClipboardList,
+  FilePlus2,
+  FolderKanban,
+  LayoutDashboard,
+  User,
+} from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
 
 const STAFF_LINKS = [
   { label: 'Dashboard', to: '/staff/dashboard', icon: LayoutDashboard },
+  { label: 'Report Incident', to: '/staff/report', icon: FilePlus2 },
+  { label: 'My Reports', to: '/staff/my-incidents', icon: FolderKanban },
   { label: 'Assigned Incidents', to: '/staff/incidents', icon: ClipboardList },
+  { label: 'Awareness', to: '/staff/awareness', icon: BookOpen },
   { label: 'Profile', to: '/staff/profile', icon: User },
 ];
 

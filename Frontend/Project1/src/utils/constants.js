@@ -36,6 +36,9 @@ export const INCIDENT_STATUS = {
   REJECTED: 'Rejected',
 };
 
+// Exact enum from backend/models/Incident.js
+export const INCIDENT_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+
 // Exact enum from backend/models/Awareness.js
 export const AWARENESS_CATEGORIES = [
   'Anti-Ragging',

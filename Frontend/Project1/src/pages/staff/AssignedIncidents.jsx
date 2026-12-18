@@ -4,6 +4,7 @@ import { AlertCircle, ClipboardList, RefreshCw } from 'lucide-react';
 import useFetchData from '../../hooks/useFetchData';
 import incidentService from '../../services/incidentService';
 import { INCIDENT_CATEGORIES, INCIDENT_STATUSES } from '../../utils/constants';
+import { getIncidentReferenceId } from '../../utils/helpers';
 import PageHeader from '../../components/PageHeader';
 import SearchBar from '../../components/SearchBar';
 import FilterDropdown from '../../components/FilterDropdown';
@@ -31,8 +32,10 @@ export default function AssignedIncidents() {
   const filteredIncidents = useMemo(() => {
     const q = search.trim().toLowerCase();
     return incidents.filter((item) => {
+      const refId = getIncidentReferenceId(item).toLowerCase();
       const matchesSearch =
         !q ||
+        refId.includes(q) ||
         item.title?.toLowerCase().includes(q) ||
         item.description?.toLowerCase().includes(q) ||
         item.location?.toLowerCase().includes(q) ||
@@ -54,7 +57,7 @@ export default function AssignedIncidents() {
         <SearchBar
           value={search}
           onChange={setSearch}
-          placeholder="Search by title, location, or reporter..."
+          placeholder="Search by reference ID, title, location, or reporter..."
         />
         <FilterDropdown
           value={statusFilter}

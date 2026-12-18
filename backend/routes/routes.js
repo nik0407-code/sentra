@@ -1,11 +1,11 @@
 const express = require("express");
 const { registerUser , loginUser, verifySession} = require("../controllers/authController");
 const { getProfile , getAllStaff , updateProfile, createStaff, deleteStaff} = require("../controllers/userController");
-const { createIncident , getMyIncidents , getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus ,getIncidentById} = require("../controllers/incidentController");
+const { createIncident , getMyIncidents , getStudentIncidents, getStaffIncidents, getAllIncidents , assignIncident , getAssignedIncidents , updateIncidentStatus ,getIncidentById , downloadIncidentAttachment} = require("../controllers/incidentController");
 const { createAwareness, getAllAwareness ,updateAwareness , deleteAwareness } = require("../controllers/awarenessController");
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
-const { handleAwarenessMediaUpload } = require("../middleware/uploadMiddleware");
+const { handleAwarenessMediaUpload, handleIncidentAttachmentsUpload } = require("../middleware/uploadMiddleware");
 
 
 const router = express.Router();
@@ -68,9 +68,13 @@ router.patch("/profile/:id", authMiddleware,updateProfile);
 
 // ==================== INCIDENT ROUTES ====================
 
-router.post("/CreateIncidents", authMiddleware , roleMiddleware("student", "staff") , createIncident );
+router.post("/CreateIncidents", authMiddleware , roleMiddleware("student", "staff") , handleIncidentAttachmentsUpload, createIncident );
 router.get("/incidents/my", authMiddleware , roleMiddleware("student" , "staff") , getMyIncidents);
-// Get all incidents - Admin only
+// Get Student incidents only - Admin only (`incidents` collection)
+router.get("/incidents/student" , authMiddleware, roleMiddleware("admin"), getStudentIncidents );
+// Get Staff incidents only - Admin only (`staffincidents` collection)
+router.get("/incidents/staff" , authMiddleware, roleMiddleware("admin"), getStaffIncidents );
+// Get combined incidents - Admin only (`incidents` + `staffincidents`)
 router.get("/incidents" , authMiddleware, roleMiddleware("admin"), getAllIncidents );
 
 // Assign incident to staff - Admin only
@@ -84,6 +88,9 @@ router.patch("/incidents/:id/status", authMiddleware, roleMiddleware("staff","ad
 
 // Get single incident details
 router.get("/Singleincidents/:id", authMiddleware, roleMiddleware("student", "staff", "admin"),getIncidentById );
+
+// Stream/download an authorized incident attachment (e.g. inline PDF viewing)
+router.get("/incidents/:id/attachments/:attachmentId", authMiddleware, roleMiddleware("student", "staff", "admin"), downloadIncidentAttachment);
 
 
 

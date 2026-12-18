@@ -6,7 +6,7 @@ import useToast from '../../hooks/useToast';
 import incidentService from '../../services/incidentService';
 import userService from '../../services/userService';
 import { ROLES } from '../../utils/constants';
-import { formatDate, getErrorMessage } from '../../utils/helpers';
+import { formatDate, getErrorMessage, getIncidentReferenceId } from '../../utils/helpers';
 import PageHeader from '../../components/PageHeader';
 import FormSelect from '../../components/FormSelect';
 import StatusBadge from '../../components/StatusBadge';
@@ -25,7 +25,7 @@ export default function AssignIncident() {
 
   const fetcher = useCallback(async () => {
     const [incRes, staffRes] = await Promise.all([
-      incidentService.getAllIncidents(),
+      incidentService.getStudentIncidents(),
       userService.getAllStaff(),
     ]);
     return {
@@ -58,7 +58,7 @@ export default function AssignIncident() {
     () =>
       incidents.map((item) => ({
         value: item._id,
-        label: `${item.title} — [${item.status}]${item.assignedTo?.name ? ` (Assigned: ${item.assignedTo.name})` : ' (Unassigned)'}`,
+        label: `[${getIncidentReferenceId(item)}] ${item.title} — [${item.status}]${item.assignedTo?.name ? ` (Assigned: ${item.assignedTo.name})` : ' (Unassigned)'}`,
       })),
     [incidents]
   );
@@ -112,8 +112,8 @@ export default function AssignIncident() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Assign Incidents"
-        subtitle="Route reported incidents to verified campus safety staff members."
+        title="Assign Student Incidents"
+        subtitle="Route Student-reported incidents to verified campus safety staff members."
       />
 
       {loading ? (
@@ -200,6 +200,9 @@ export default function AssignIncident() {
             </h2>
             {selectedIncident ? (
               <div className="mt-4 space-y-3 text-sm">
+                <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-[#14243A]">
+                  {getIncidentReferenceId(selectedIncident)}
+                </span>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-bold text-[#14243A]">{selectedIncident.title}</p>
                   <StatusBadge status={selectedIncident.status} />

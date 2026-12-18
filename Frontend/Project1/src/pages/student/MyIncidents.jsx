@@ -1,9 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, FilePlus2, FolderKanban, RefreshCw } from 'lucide-react';
+import useAuth from '../../hooks/useAuth';
 import useFetchData from '../../hooks/useFetchData';
 import incidentService from '../../services/incidentService';
-import { INCIDENT_CATEGORIES, INCIDENT_STATUSES } from '../../utils/constants';
+import {
+  INCIDENT_CATEGORIES,
+  INCIDENT_PRIORITIES,
+  INCIDENT_STATUSES,
+  ROLES,
+} from '../../utils/constants';
+import { getIncidentReferenceId } from '../../utils/helpers';
 import PageHeader from '../../components/PageHeader';
 import SearchBar from '../../components/SearchBar';
 import FilterDropdown from '../../components/FilterDropdown';
@@ -18,10 +25,16 @@ const SORT_OPTIONS = [
 ];
 
 export default function MyIncidents() {
+  const { user } = useAuth();
   const navigate = useNavigate();
+
+  const isStaffUser = user?.role === ROLES.STAFF;
+  const reportPath = isStaffUser ? '/staff/report' : '/student/report';
+  const detailsBasePath = isStaffUser ? '/staff/my-incidents' : '/student/incidents';
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sortBy, setSortBy] = useState('newest');
 
@@ -38,14 +51,17 @@ export default function MyIncidents() {
   const filteredIncidents = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = incidents.filter((item) => {
+      const refId = getIncidentReferenceId(item).toLowerCase();
       const matchesSearch =
         !q ||
+        refId.includes(q) ||
         item.title?.toLowerCase().includes(q) ||
         item.description?.toLowerCase().includes(q) ||
         item.location?.toLowerCase().includes(q);
       const matchesStatus = !statusFilter || item.status === statusFilter;
+      const matchesPriority = !priorityFilter || (item.priority || 'Medium') === priorityFilter;
       const matchesCategory = !categoryFilter || item.category === categoryFilter;
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesStatus && matchesPriority && matchesCategory;
     });
 
     return [...list].sort((a, b) => {
@@ -53,16 +69,16 @@ export default function MyIncidents() {
       if (sortBy === 'incident_desc') return new Date(b.incidentDate) - new Date(a.incidentDate);
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
-  }, [incidents, search, statusFilter, categoryFilter, sortBy]);
+  }, [incidents, search, statusFilter, priorityFilter, categoryFilter, sortBy]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Incidents"
-        subtitle="Track all campus safety reports you have submitted."
+        title="My Reported Incidents"
+        subtitle="Track all campus safety reports you have submitted and monitor resolution updates."
         action={
           <Link
-            to="/student/report"
+            to={reportPath}
             className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
             <FilePlus2 className="h-4 w-4" />
@@ -75,14 +91,20 @@ export default function MyIncidents() {
         <SearchBar
           value={search}
           onChange={setSearch}
-          placeholder="Search by title, location, or description..."
+          placeholder="Search by reference ID, title, location, or description..."
         />
-        <div className="grid gap-3 sm:grid-cols-3 lg:flex lg:items-center">
+        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
           <FilterDropdown
             value={statusFilter}
             onChange={setStatusFilter}
             options={INCIDENT_STATUSES}
             allLabel="All Statuses"
+          />
+          <FilterDropdown
+            value={priorityFilter}
+            onChange={setPriorityFilter}
+            options={INCIDENT_PRIORITIES}
+            allLabel="All Priorities"
           />
           <FilterDropdown
             value={categoryFilter}
@@ -136,7 +158,7 @@ export default function MyIncidents() {
           action={
             incidents.length === 0 ? (
               <Link
-                to="/student/report"
+                to={reportPath}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
               >
                 <FilePlus2 className="h-4 w-4" />
@@ -148,6 +170,7 @@ export default function MyIncidents() {
                 onClick={() => {
                   setSearch('');
                   setStatusFilter('');
+                  setPriorityFilter('');
                   setCategoryFilter('');
                 }}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-[#14243A] hover:bg-slate-50"
@@ -163,7 +186,7 @@ export default function MyIncidents() {
             <IncidentCard
               key={incident._id}
               incident={incident}
-              onSelect={(item) => navigate(`/student/incidents/${item._id}`)}
+              onSelect={(item) => navigate(`${detailsBasePath}/${item._id}`)}
             />
           ))}
         </div>

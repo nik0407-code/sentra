@@ -186,3 +186,93 @@ export function getAwarenessMediaInfo(post) {
   const isImageUrl = /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url);
   return { url, mediaType: isImageUrl ? 'image' : 'video' };
 }
+
+export const INCIDENT_ATTACHMENT_LIMITS = {
+  MAX_FILES: 5,
+  ACCEPT_ATTR:
+    '.jpg,.jpeg,.png,.webp,.pdf,.mp4,.mp3,image/jpeg,image/png,image/webp,application/pdf,video/mp4,audio/mpeg,audio/mp3',
+  RULES: [
+    {
+      fileType: 'image',
+      exts: ['jpg', 'jpeg', 'png', 'webp'],
+      mimes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+      maxBytes: 10 * 1024 * 1024,
+      maxLabel: '10 MB',
+    },
+    {
+      fileType: 'pdf',
+      exts: ['pdf'],
+      mimes: ['application/pdf'],
+      maxBytes: 10 * 1024 * 1024,
+      maxLabel: '10 MB',
+    },
+    {
+      fileType: 'audio',
+      exts: ['mp3'],
+      mimes: ['audio/mpeg', 'audio/mp3'],
+      maxBytes: 20 * 1024 * 1024,
+      maxLabel: '20 MB',
+    },
+    {
+      fileType: 'video',
+      exts: ['mp4'],
+      mimes: ['video/mp4'],
+      maxBytes: 100 * 1024 * 1024,
+      maxLabel: '100 MB',
+    },
+  ],
+};
+
+/**
+ * Validate a single incident attachment file (JPG, JPEG, PNG, PDF, MP4, MP3).
+ */
+export function validateIncidentAttachmentFile(file) {
+  if (!file) {
+    return { valid: false, error: 'Invalid file.' };
+  }
+
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  const mime = file.type?.toLowerCase() || '';
+
+  const matchedRule = INCIDENT_ATTACHMENT_LIMITS.RULES.find(
+    (rule) => rule.exts.includes(ext) && (!mime || rule.mimes.includes(mime))
+  );
+
+  if (!matchedRule) {
+    return {
+      valid: false,
+      error: `"${file.name}" is not supported. Allowed: JPG, JPEG, PNG, WEBP, PDF, MP4, MP3.`,
+    };
+  }
+
+  if (file.size > matchedRule.maxBytes) {
+    return {
+      valid: false,
+      error: `"${file.name}" exceeds the ${matchedRule.maxLabel} limit for ${matchedRule.fileType} files.`,
+    };
+  }
+
+  return { valid: true, fileType: matchedRule.fileType };
+}
+
+/**
+ * Return the incident's reference ID or a deterministic fallback for legacy records.
+ */
+export function getIncidentReferenceId(incident) {
+  if (incident?.referenceId) return incident.referenceId;
+  if (!incident?._id) return 'N/A';
+  const yr = incident.createdAt
+    ? new Date(incident.createdAt).getFullYear()
+    : new Date().getFullYear();
+  return `SN-${yr}-${String(incident._id).slice(-6).toUpperCase()}`;
+}
+
+/**
+ * Resolve whether an incident was submitted by a student or staff member.
+ */
+export function getIncidentReporterRole(incident) {
+  if (incident?.reporterRole === 'staff' || incident?.reporterRole === 'student') {
+    return incident.reporterRole;
+  }
+  return incident?.reportedBy?.role === 'staff' ? 'staff' : 'student';
+}

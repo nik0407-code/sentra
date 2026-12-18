@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, BookOpen, Calendar, RefreshCw } from 'lucide-react';
+import { AlertCircle, BookOpen, Calendar, Eye, RefreshCw } from 'lucide-react';
 import useFetchData from '../../hooks/useFetchData';
 import awarenessService from '../../services/awarenessService';
 import { AWARENESS_CATEGORIES } from '../../utils/constants';
@@ -9,11 +9,13 @@ import SearchBar from '../../components/SearchBar';
 import FilterDropdown from '../../components/FilterDropdown';
 import EmptyState from '../../components/EmptyState';
 import AwarenessMedia from '../../components/AwarenessMedia';
+import Modal from '../../components/Modal';
 import { SkeletonCard } from '../../components/Loading';
 
 export default function AwarenessHub() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [selectedPost, setSelectedPost] = useState(null);
 
   const fetcher = useCallback(async () => {
     const res = await awarenessService.getAllAwareness();
@@ -37,6 +39,8 @@ export default function AwarenessHub() {
       return matchesSearch && matchesCategory;
     });
   }, [posts, search, categoryFilter]);
+
+  const selectedMedia = getAwarenessMediaInfo(selectedPost);
 
   return (
     <div className="space-y-6">
@@ -116,23 +120,70 @@ export default function AwarenessHub() {
                     </div>
 
                     <h2 className="mt-3 text-lg font-bold text-[#14243A]">{post.title}</h2>
-                    <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+                    <p className="mt-2 text-sm leading-relaxed text-[#64748B] line-clamp-3">
                       {post.description}
                     </p>
                   </div>
 
-                  {post.createdBy?.name && (
-                    <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-[#64748B]">
-                      Published by{' '}
-                      <span className="font-semibold text-[#14243A]">{post.createdBy.name}</span>
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <p className="text-xs text-[#64748B]">
+                      {post.createdBy?.name ? (
+                        <>
+                          Published by{' '}
+                          <span className="font-semibold text-[#14243A]">
+                            {post.createdBy.name}
+                          </span>
+                        </>
+                      ) : (
+                        'Official Campus Safety Resource'
+                      )}
                     </p>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPost(post)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#14243A] hover:bg-slate-50"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-[#2563EB]" />
+                      <span>View Post</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(selectedPost)}
+        onClose={() => setSelectedPost(null)}
+        title={selectedPost?.title || 'Awareness Resource'}
+        maxWidthClass="max-w-3xl"
+      >
+        {selectedPost && (
+          <div className="space-y-4">
+            <AwarenessMedia
+              url={selectedMedia.url}
+              mediaType={selectedMedia.mediaType}
+              title={selectedPost.title}
+              className="overflow-hidden rounded-xl"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-[#EFF6FF] px-3 py-0.5 text-xs font-semibold text-[#2563EB]">
+                {selectedPost.category}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
+                <Calendar className="h-3.5 w-3.5" />
+                Published {formatDate(selectedPost.createdAt)}
+                {selectedPost.createdBy?.name ? ` by ${selectedPost.createdBy.name}` : ''}
+              </span>
+            </div>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-[#1E293B]">
+              {selectedPost.description}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

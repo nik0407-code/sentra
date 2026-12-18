@@ -1,14 +1,18 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
+import useAuth from '../../hooks/useAuth';
 import useFetchData from '../../hooks/useFetchData';
 import incidentService from '../../services/incidentService';
+import { ROLES } from '../../utils/constants';
 import PageHeader from '../../components/PageHeader';
 import Loading from '../../components/Loading';
 import IncidentDetailsView from '../../components/IncidentDetailsView';
 
 export default function IncidentDetails() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const backPath = user?.role === ROLES.STAFF ? '/staff/my-incidents' : '/student/incidents';
 
   const fetcher = useCallback(async () => {
     const res = await incidentService.getIncidentById(id);
@@ -27,7 +31,7 @@ export default function IncidentDetails() {
         subtitle="Full report information, assigned staff, and status update history."
         action={
           <Link
-            to="/student/incidents"
+            to={backPath}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#14243A] hover:bg-slate-50"
           >
             <ArrowLeft className="h-4 w-4" />
