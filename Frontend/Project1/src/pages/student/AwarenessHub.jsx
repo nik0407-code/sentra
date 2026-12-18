@@ -9,6 +9,7 @@ import SearchBar from '../../components/SearchBar';
 import FilterDropdown from '../../components/FilterDropdown';
 import EmptyState from '../../components/EmptyState';
 import AwarenessMedia from '../../components/AwarenessMedia';
+import EmergencyHelplines from '../../components/EmergencyHelplines';
 import Modal from '../../components/Modal';
 import { SkeletonCard } from '../../components/Loading';
 
@@ -153,6 +154,8 @@ export default function AwarenessHub() {
           })}
         </div>
       )}
+
+      <EmergencyHelplines />
 
       <Modal
         isOpen={Boolean(selectedPost)}

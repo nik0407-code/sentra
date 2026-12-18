@@ -32,6 +32,7 @@ import FormInput from '../../components/FormInput';
 import FormSelect from '../../components/FormSelect';
 import FormTextarea from '../../components/FormTextarea';
 import AwarenessMedia from '../../components/AwarenessMedia';
+import EmergencyHelplines from '../../components/EmergencyHelplines';
 import { SkeletonCard } from '../../components/Loading';
 
 export default function ManageAwareness() {
@@ -283,6 +284,8 @@ export default function ManageAwareness() {
           })}
         </div>
       )}
+
+      <EmergencyHelplines />
 
       <Modal
         isOpen={Boolean(editPost)}
